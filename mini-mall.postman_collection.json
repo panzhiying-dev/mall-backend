@@ -1,0 +1,256 @@
+{
+  "info": {
+    "_postman_id": "c7dc4fa7-0c6f-4e96-bb47-3cdbf8e1d901",
+    "name": "mini-mall API",
+    "description": "mini-mall 用户、订单、账单、物流及物流轨迹接口。导入后先执行 Auth / Login，再执行其他需要认证的接口。默认服务地址为 http://localhost:8080。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "refreshToken", "value": "" },
+    { "key": "phone", "value": "13800138000" },
+    { "key": "password", "value": "123456" },
+    { "key": "orderId", "value": "" },
+    { "key": "billId", "value": "" },
+    { "key": "shipmentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "用户登录。成功后自动保存 accessToken 和 refreshToken。"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const json = pm.response.json();",
+                "pm.test('登录成功', function () { pm.expect(pm.response.code).to.be.oneOf([200, 201]); });",
+                "if (json.data) {",
+                "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                "}"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}" },
+            "url": "{{baseUrl}}/api/auth/refresh"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const json = pm.response.json();",
+                "if (json.data) {",
+                "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                "}"
+              ]
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": { "type": "noauth" },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"{{phone}}\",\n  \"password\": \"{{password}}\",\n  \"username\": \"demo-user\",\n  \"email\": \"demo@example.com\",\n  \"gender\": 0\n}"
+            },
+            "url": "{{baseUrl}}/api/users"
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users/me" }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Create Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"totalAmount\": 99.90,\n  \"remark\": \"Postman 测试订单\"\n}" },
+            "url": "{{baseUrl}}/api/orders"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const json = pm.response.json();",
+                "if (json.data && json.data.id) pm.collectionVariables.set('orderId', json.data.id);"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "List My Orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/orders?current=1&size=10",
+            "description": "分页查询当前用户订单，size 最大 100。"
+          }
+        },
+        {
+          "name": "Get Order",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/orders/{{orderId}}" }
+        },
+        {
+          "name": "Update Order Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": 1\n}" },
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/status",
+            "description": "状态：0待支付，1已支付，2已发货，3已完成，4已取消，5退款中，6已退款。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bills",
+      "item": [
+        {
+          "name": "Create Bill",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": {{orderId}},\n  \"amount\": 99.90,\n  \"type\": 1,\n  \"currency\": \"CNY\",\n  \"description\": \"订单支付账单\"\n}"
+            },
+            "url": "{{baseUrl}}/api/bills",
+            "description": "账单类型：1订单支付，2退款，3充值，4其他。"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const json = pm.response.json();",
+                "if (json.data && json.data.id) pm.collectionVariables.set('billId', json.data.id);"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "List My Bills",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/bills" }
+        },
+        {
+          "name": "Get Bill",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/bills/{{billId}}" }
+        },
+        {
+          "name": "Update Bill Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": 1\n}" },
+            "url": "{{baseUrl}}/api/bills/{{billId}}/status",
+            "description": "状态：0待支付，1已支付，2已取消，3已退款。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shipments And Tracking",
+      "item": [
+        {
+          "name": "Create Shipment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipmentNo\": \"SF1234567890\",\n  \"orderId\": {{orderId}},\n  \"carrier\": \"顺丰速运\",\n  \"origin\": \"深圳\",\n  \"destination\": \"上海\",\n  \"estimatedDeliveryAt\": \"2026-09-01T18:00:00\"\n}"
+            },
+            "url": "{{baseUrl}}/api/shipments"
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "const json = pm.response.json();",
+                "if (json.data && json.data.id) pm.collectionVariables.set('shipmentId', json.data.id);"
+              ]
+            }
+          }]
+        },
+        {
+          "name": "Get Shipment By Order",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/shipments/order/{{orderId}}" }
+        },
+        {
+          "name": "Update Shipment Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": 1\n}" },
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/status",
+            "description": "状态：0待发货，1已揽收，2运输中，3派送中，4已签收，5异常。"
+          }
+        },
+        {
+          "name": "Add Shipment Tracking",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": 1,\n  \"location\": \"深圳集散中心\",\n  \"description\": \"快件已揽收\",\n  \"occurredAt\": \"2026-08-29T12:00:00\"\n}"
+            },
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/tracking",
+            "description": "轨迹状态：1已揽收，2运输中，3到达分拨中心，4派送中，5已签收，6异常。"
+          }
+        },
+        {
+          "name": "List Shipment Tracking",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/tracking" }
+        }
+      ]
+    }
+  ]
+}
